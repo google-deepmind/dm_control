@@ -1,0 +1,6 @@
+<!-- Included inside <worldbody> by `model_with_nested_includes.xml` -->
+<mujoco>
+  <body name="cube_body">
+    <geom name="cube" type="mesh" mesh="cube_mesh" material="mat_texture"/>
+  </body>
+</mujoco>

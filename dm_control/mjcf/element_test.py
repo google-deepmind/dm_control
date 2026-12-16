@@ -30,6 +30,7 @@ from dm_control.mjcf import namescope
 from dm_control.mjcf import parser
 from dm_control.mujoco.wrapper import util
 import lxml
+import mujoco
 import numpy as np
 
 etree = lxml.etree
@@ -39,6 +40,8 @@ _TEST_MODEL_XML = os.path.join(_ASSETS_DIR, 'test_model.xml')
 _TEXTURE_PATH = os.path.join(_ASSETS_DIR, 'textures/deepmind.png')
 _MESH_PATH = os.path.join(_ASSETS_DIR, 'meshes/cube.stl')
 _MODEL_WITH_INCLUDE_PATH = os.path.join(_ASSETS_DIR, 'model_with_include.xml')
+_MODEL_WITH_NESTED_INCLUDES_PATH = os.path.join(
+    _ASSETS_DIR, 'model_with_nested_includes.xml')
 
 _MODEL_WITH_INVALID_FILENAMES = os.path.join(
     _ASSETS_DIR, 'model_with_invalid_filenames.xml')
@@ -870,6 +873,44 @@ class ElementTest(parameterized.TestCase):
       ('WithInclude', _MODEL_WITH_INCLUDE_PATH))
   def testParseFromPath(self, model_path):
     parser.from_path(model_path)
+
+  def testIncludedPathsAreRelativeToMainModel(self):
+    # MuJoCo resolves paths in included files, including nested includes,
+    # relative to the main model's directory, and applies the main model's
+    # <compiler> directories to assets declared in included files.
+    mujoco_model = mujoco.MjModel.from_xml_path(
+        _MODEL_WITH_NESTED_INCLUDES_PATH)
+    mjcf_model = parser.from_path(_MODEL_WITH_NESTED_INCLUDES_PATH)
+
+    with open(_TEXTURE_PATH, 'rb') as f:
+      texture_contents = f.read()
+    with open(_MESH_PATH, 'rb') as f:
+      mesh_contents = f.read()
+    self.assertEqual(
+        texture_contents,
+        mjcf_model.find('texture', 'deepmind').file.contents)
+    self.assertEqual(
+        mesh_contents,
+        mjcf_model.find('mesh', 'cube_mesh').file.contents)
+
+    # The include inside <worldbody> is spliced in where it appears.
+    cube_body = mjcf_model.find('body', 'cube_body')
+    self.assertIs(cube_body.parent, mjcf_model.worldbody)
+
+    physics = mjcf.Physics.from_mjcf_model(mjcf_model)
+    self.assertEqual(mujoco_model.ntex, physics.model.ntex)
+    self.assertEqual(mujoco_model.nmesh, physics.model.nmesh)
+    self.assertEqual(mujoco_model.ngeom, physics.model.ngeom)
+
+  def testIncludingSameFileTwiceRaises(self):
+    xml_string = """
+    <mujoco>
+      <include file="included.xml"/>
+      <include file="included.xml"/>
+    </mujoco>
+    """
+    with self.assertRaisesRegex(ValueError, 'included more than once'):
+      parser.from_xml_string(xml_string, model_dir=_ASSETS_DIR)
 
   def testGetAssetFromFile(self):
     with open(_TEXTURE_PATH, 'rb') as f:

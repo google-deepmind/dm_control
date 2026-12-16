@@ -1,0 +1,10 @@
+<!-- Model whose included files rely on MuJoCo's path semantics: paths in
+     included files, including nested <include/> tags, are relative to this
+     file's directory and use this file's <compiler> directories. -->
+<mujoco>
+  <compiler meshdir="meshes" texturedir="textures"/>
+  <include file="includes/assets.xml"/>
+  <worldbody>
+    <include file="includes/body.xml"/>
+  </worldbody>
+</mujoco>
