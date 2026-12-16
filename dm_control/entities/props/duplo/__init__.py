@@ -34,13 +34,13 @@ _StudParams = collections.namedtuple('_StudParams', ['easy_align', 'flanges'])
 
 _STUD_SIZE_PARAMS = {
     _StudParams(easy_align=False, flanges=False):
-        _StudSize(minimum=0.004685, lower_quartile=0.004781, maximum=0.004898),
+        _StudSize(minimum=0.004664, lower_quartile=0.004762, maximum=0.004909),
     _StudParams(easy_align=False, flanges=True):
-        _StudSize(minimum=0.004609, lower_quartile=0.004647, maximum=0.004716),
+        _StudSize(minimum=0.004617, lower_quartile=0.004647, maximum=0.004716),
     _StudParams(easy_align=True, flanges=False):
-        _StudSize(minimum=0.004754, lower_quartile=0.004844, maximum=0.004953),
+        _StudSize(minimum=0.004789, lower_quartile=0.004877, maximum=0.005005),
     _StudParams(easy_align=True, flanges=True):
-        _StudSize(minimum=0.004695, lower_quartile=0.004717, maximum=0.004765)
+        _StudSize(minimum=0.004696, lower_quartile=0.004719, maximum=0.004768)
 }
 
 _COLOR_NOT_BETWEEN_0_AND_1 = (
