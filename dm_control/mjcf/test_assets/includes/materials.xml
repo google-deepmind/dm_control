@@ -1,0 +1,7 @@
+<!-- Included by `includes/assets.xml` -->
+<mujoco>
+  <asset>
+    <texture name="deepmind" type="2d" file="deepmind.png"/>
+    <material name="mat_texture" texture="deepmind"/>
+  </asset>
+</mujoco>

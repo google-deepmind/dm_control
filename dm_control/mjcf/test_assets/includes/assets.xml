@@ -1,0 +1,7 @@
+<!-- Included by `model_with_nested_includes.xml` -->
+<mujoco>
+  <include file="includes/materials.xml"/>
+  <asset>
+    <mesh name="cube_mesh" file="cube.stl"/>
+  </asset>
+</mujoco>

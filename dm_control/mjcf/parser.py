@@ -194,27 +194,9 @@ def _parse(xml_root, escape_separators=False,
                      .format(xml_root.tag))
 
   with debugging.freeze_current_stack_trace():
-    # Recursively parse any included XML files.
-    to_include = []
-    for include_tag in xml_root.findall('include'):
-      try:
-        # First look for the path to the included XML file in the assets dict.
-        path_or_xml_string = assets[include_tag.attrib['file']]
-        parsing_func = from_xml_string
-      except KeyError:
-        # If it's not present in the assets dict then attempt to load the XML
-        # from the filesystem.
-        path_or_xml_string = os.path.join(model_dir, include_tag.attrib['file'])
-        parsing_func = from_path
-      included_mjcf = parsing_func(
-          path_or_xml_string,
-          escape_separators=escape_separators,
-          resolve_references=resolve_references,
-          assets=assets)
-      to_include.append(included_mjcf)
-      # We must remove <include/> tags before parsing the main XML file, since
-      # these are a schema violation.
-      xml_root.remove(include_tag)
+    # Splice the contents of any included XML files into the DOM before
+    # parsing it, as MuJoCo does.
+    _expand_includes(xml_root, model_dir, assets, included_files=set())
 
     # Parse the main XML file.
     try:
@@ -225,16 +207,53 @@ def _parse(xml_root, escape_separators=False,
         model=model, model_dir=model_dir, assets=assets)
     _parse_children(xml_root, mjcf_root, escape_separators)
 
-    # Merge in the included XML files.
-    for included_mjcf in to_include:
-      # The included MJCF might have been automatically assigned a model name
-      # that conficts with that of `mjcf_root`, so we override it here.
-      included_mjcf.model = mjcf_root.model
-      mjcf_root.include_copy(included_mjcf)
-
     if resolve_references:
       mjcf_root.resolve_references()
     return mjcf_root
+
+
+def _expand_includes(xml_element, model_dir, assets, included_files):
+  """Replaces each `<include/>` tag with the contents of the file it names.
+
+  This follows MuJoCo's semantics: the included elements are inserted in place
+  of the `<include/>` tag, and file paths in included files (including the
+  paths of nested includes) are interpreted relative to the directory of the
+  main model file, using the main model's `<compiler>` directories.
+
+  Args:
+    xml_element: An `etree.Element` whose subtree may contain `<include/>`
+      tags. Modified in place.
+    model_dir: Path to the directory containing the main model XML file.
+    assets: A dictionary of pre-loaded assets, of the form
+      `{filename: bytestring}`. Included files are looked up here before
+      being loaded from the filesystem.
+    included_files: A set of the files that have already been included.
+
+  Raises:
+    ValueError: If the same file is included more than once.
+  """
+  for include_tag in list(xml_element.iter('include')):
+    filename = include_tag.attrib['file']
+    if filename in assets:
+      # First look for the included XML file in the assets dict.
+      contents = assets[filename]
+      key = filename
+    else:
+      # If it's not present in the assets dict then attempt to load the XML
+      # from the filesystem.
+      path = os.path.join(model_dir, filename)
+      contents = resources.GetResource(path)
+      key = os.path.normpath(path)
+    if key in included_files:
+      raise ValueError(
+          f'Line {include_tag.sourceline}: file {filename!r} is included more '
+          'than once.')
+    included_files.add(key)
+    included_root = etree.fromstring(contents)
+    _expand_includes(included_root, model_dir, assets, included_files)
+    parent = include_tag.getparent()
+    index = parent.index(include_tag)
+    parent[index:index + 1] = list(included_root)
 
 
 def _parse_children(xml_element, mjcf_element, escape_separators=False):
