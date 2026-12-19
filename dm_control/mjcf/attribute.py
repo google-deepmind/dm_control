@@ -476,8 +476,16 @@ class SkinAsset(BaseAsset):
   __slots__ = ('skin', 'parent', '_cached_revision', '_cached_contents')
 
   def __init__(self, contents, parent, extension, prefix=''):
-    self.skin = skin.parse(
-        contents, lambda body_name: parent.root.find('body', body_name))
+    def get_body(body_name):
+      if body_name == 'world':
+        return parent.root.worldbody
+      body = parent.root.find('body', body_name)
+      if body is not None:
+        return body
+      # MuJoCo creates some bodies (e.g. flexcomp nodes) during compilation.
+      return parent.namescope.full_prefix(parent.namescope.root) + body_name
+
+    self.skin = skin.parse(contents, get_body)
     self.parent = parent
     self._cached_revision = -1
     self._cached_contents = None
