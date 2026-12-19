@@ -707,6 +707,8 @@ class _ElementImpl(base.Element):
         return self.get_children(name).remove()
     elif name in self._spec.attributes:
       return self._remove_attribute(name)
+    elif name == constants.DCLASS and constants.CLASS in self._spec.attributes:
+      return self._remove_attribute(constants.CLASS)
     else:
       raise AttributeError('object has no attribute: {}'.format(name))
 

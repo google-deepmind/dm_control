@@ -568,6 +568,15 @@ class ElementTest(parameterized.TestCase):
         actuator.to_xml_string(pretty_print=False),
         '<position name="root_x" class="/" joint="model_2/root_x/"/>')
 
+  def testDeleteDefaultClassReference(self):
+    root = mjcf.RootElement()
+    default = root.default.add('default', dclass='custom')
+    joint = root.worldbody.add('body').add('joint', dclass=default)
+    self.assertIs(joint.dclass, default)
+    del joint.dclass
+    self.assertIsNone(joint.dclass)
+    self.assertNotIn('dclass', joint.get_attributes())
+
   def testDeletion(self):
     mujoco = parser.from_path(_TEST_MODEL_XML)
     mujoco.model = 'model'
