@@ -38,7 +38,7 @@ def parse(contents, body_getter):
   Args:
     contents: a bytes-like object containing the contents of a skin file.
     body_getter: a callable that takes a string and returns the `mjcf.Element`
-      instance of a MuJoCo body of the specified name.
+      instance or the qualified name of a body generated at compile time.
 
   Returns:
     A `Skin` named tuple.
@@ -82,7 +82,9 @@ def serialize(skin):
   out.write(skin.texcoords.astype('<f4').tobytes())
   out.write(skin.faces.astype('<i4').tobytes())
   for bone in skin.bones:
-    body_bytes = bone.body().full_identifier.encode('utf-8')
+    body = bone.body()
+    body_name = body if isinstance(body, str) else body.full_identifier
+    body_bytes = body_name.encode('utf-8')
     if len(body_bytes) > MAX_BODY_NAME_LENGTH:
       raise ValueError(
           'body name is longer than  permitted by the skin file format '
