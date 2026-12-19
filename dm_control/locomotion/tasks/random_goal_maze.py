@@ -151,8 +151,8 @@ class NullGoalMaze(composer.Task):
   def root_entity(self):
     return self._maze_arena
 
-  def initialize_episode_mjcf(self, unused_random_state):
-    self._maze_arena.regenerate()
+  def initialize_episode_mjcf(self, random_state):
+    self._maze_arena.regenerate(random_state)
 
   def _respawn(self, physics, random_state):
     self._walker.reinitialize_pose(physics, random_state)

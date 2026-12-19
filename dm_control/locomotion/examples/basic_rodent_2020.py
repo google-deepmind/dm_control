@@ -29,6 +29,7 @@ from dm_control.locomotion.tasks import escape
 from dm_control.locomotion.tasks import random_goal_maze
 from dm_control.locomotion.tasks import reach
 from dm_control.locomotion.walkers import rodent
+import numpy as np
 
 _CONTROL_TIMESTEP = .02
 _PHYSICS_TIMESTEP = 0.001
@@ -103,7 +104,10 @@ def rodent_maze_forage(random_state=None):
 
   # Build a maze with rooms and targets.
   wall_textures = labmaze_textures.WallTextures(style='style_01')
+  if not isinstance(random_state, np.random.RandomState):
+    random_state = np.random.RandomState(random_state)
   arena = mazes.RandomMazeWithTargets(
+      random_seed=random_state.randint(2**31),
       x_cells=11,
       y_cells=11,
       xy_scale=.5,
