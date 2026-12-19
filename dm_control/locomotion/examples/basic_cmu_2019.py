@@ -29,6 +29,7 @@ from dm_control.locomotion.tasks import go_to_target
 from dm_control.locomotion.tasks import random_goal_maze
 from dm_control.locomotion.walkers import cmu_humanoid
 from labmaze import fixed_maze
+import numpy as np
 
 
 def cmu_humanoid_run_walls(random_state=None):
@@ -127,7 +128,10 @@ def cmu_humanoid_maze_forage(random_state=None):
   skybox_texture = labmaze_textures.SkyBox(style='sky_03')
   wall_textures = labmaze_textures.WallTextures(style='style_01')
   floor_textures = labmaze_textures.FloorTextures(style='style_01')
+  if not isinstance(random_state, np.random.RandomState):
+    random_state = np.random.RandomState(random_state)
   arena = mazes.RandomMazeWithTargets(
+      random_seed=random_state.randint(2**31),
       x_cells=11,
       y_cells=11,
       xy_scale=3,
@@ -178,7 +182,10 @@ def cmu_humanoid_heterogeneous_forage(random_state=None):
   skybox_texture = labmaze_textures.SkyBox(style='sky_03')
   wall_textures = labmaze_textures.WallTextures(style='style_01')
   floor_textures = labmaze_textures.FloorTextures(style='style_01')
+  if not isinstance(random_state, np.random.RandomState):
+    random_state = np.random.RandomState(random_state)
   maze = fixed_maze.FixedMazeWithRandomGoals(
+      random_state=random_state,
       entity_layer=level,
       variations_layer=None,
       num_spawns=1,

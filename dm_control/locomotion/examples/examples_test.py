@@ -42,6 +42,22 @@ class ExampleEnvironmentsTest(parameterized.TestCase):
     self.assertIsInstance(discount, float)
     self.assertBetween(discount, 0, 1)
 
+  @parameterized.parameters(
+      basic_cmu_2019.cmu_humanoid_maze_forage,
+      basic_cmu_2019.cmu_humanoid_heterogeneous_forage,
+      basic_rodent_2020.rodent_maze_forage,
+      basic_rodent_2020.rodent_two_touch,
+  )
+  def test_seeded_camera_observation(self, env_constructor):
+    self.addCleanup(np.random.set_state, np.random.get_state())
+
+    def first_frame(global_seed):
+      np.random.seed(global_seed)
+      with env_constructor(random_state=np.random.RandomState(1)) as env:
+        return env.reset().observation['walker/egocentric_camera'].copy()
+
+    np.testing.assert_array_equal(first_frame(0), first_frame(7))
+
   @parameterized.named_parameters(
       ('cmu_humanoid_run_walls', basic_cmu_2019.cmu_humanoid_run_walls),
       ('cmu_humanoid_run_gaps', basic_cmu_2019.cmu_humanoid_run_gaps),

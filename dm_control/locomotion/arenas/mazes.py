@@ -203,9 +203,10 @@ class MazeWithTargets(composer.Arena):
     """The grid-coordinate position at which the agent should be spawned."""
     return self._spawn_grid_positions
 
-  def regenerate(self, random_state=np.random.RandomState()):
+  def regenerate(self, random_state=None):
     """Generates a new maze layout."""
-    del random_state
+    if random_state is None:
+      random_state = np.random
     self._maze.regenerate()
     logging.debug('GENERATED MAZE:\n%s', self._maze.entity_layer)
     self._find_spawn_and_target_positions()
@@ -227,13 +228,13 @@ class MazeWithTargets(composer.Arena):
     self._maze_body.geom.clear()
 
     self._current_wall_texture = {
-        wall_char: np.random.choice(wall_textures)
+        wall_char: random_state.choice(wall_textures)
         for wall_char, wall_textures in self._wall_textures.items()
     }
 
     for wall_char in self._wall_textures:
       self._make_wall_geoms(wall_char)
-    self._make_floor_variations()
+    self._make_floor_variations(random_state)
 
   def _make_wall_geoms(self, wall_char):
     walls = covering.make_walls(
@@ -283,16 +284,17 @@ class MazeWithTargets(composer.Arena):
             xyaxes=xyaxes[direction][sign], material=mat,
             contype=0, conaffinity=0)
 
-  def _make_floor_variations(self, build_tile_geoms_fn=None):
+  def _make_floor_variations(self, random_state, build_tile_geoms_fn=None):
     """Builds the floor tiles.
 
     Args:
+      random_state: Random state for sampling floor textures.
       build_tile_geoms_fn: An optional callable returning floor tile geoms.
         If not passed, the floor will be built using a default covering method.
         Takes a kwarg `wall_char` that can be used control how active floor
         tiles are selected.
     """
-    main_floor_texture = np.random.choice(self._floor_textures)
+    main_floor_texture = random_state.choice(self._floor_textures)
     for variation in _DEFAULT_FLOOR_CHAR + string.ascii_uppercase:
       if variation not in self._maze.variations_layer:
         break
@@ -312,7 +314,7 @@ class MazeWithTargets(composer.Arena):
           return
         else:
           while variation_texture is main_floor_texture:
-            variation_texture = np.random.choice(self._floor_textures)
+            variation_texture = random_state.choice(self._floor_textures)
 
       for i, tile in enumerate(tiles):
         tile_mid = covering.GridCoordinates(
@@ -410,7 +412,8 @@ class RandomMazeWithTargets(MazeWithTargets):
              wall_textures=None,
              floor_textures=None,
              aesthetic='default',
-             name='random_maze'):
+             name='random_maze',
+             random_seed=None):
     """Initializes this random maze arena.
 
     Args:
@@ -437,8 +440,8 @@ class RandomMazeWithTargets(MazeWithTargets):
         assets for the maze floor.
       aesthetic: option to adjust the material properties and skybox
       name: (optional) A string, the name of this arena.
+      random_seed: Optional integer seed for LabMaze layout generation.
     """
-    random_seed = np.random.randint(2147483648)  # 2**31
     super()._build(
         maze=labmaze.RandomMaze(
             height=y_cells,

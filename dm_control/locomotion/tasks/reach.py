@@ -150,7 +150,7 @@ class TwoTouch(composer.Task):
   def root_entity(self):
     return self._arena
 
-  def _randomize_targets(self, physics, random_state=np.random):
+  def _randomize_targets(self, physics, random_state):
     for ii in range(len(self._target_positions)):
       target_x = self._target_area[0]*random_state.uniform(-1., 1.)
       target_y = self._target_area[1]*random_state.uniform(-1., 1.)
@@ -192,7 +192,7 @@ class TwoTouch(composer.Task):
           random_state.randint(0, len(self._arena.spawn_positions))]
 
     if self._randomize_spawn_rotation:
-      rotation = 2*np.pi*np.random.uniform()
+      rotation = 2*np.pi*random_state.uniform()
       quat = [np.cos(rotation / 2), 0, 0, np.sin(rotation / 2)]
 
     self._walker.shift_pose(
@@ -209,7 +209,7 @@ class TwoTouch(composer.Task):
     self._lhand_geomids = set(physics.bind(self._lhand_geoms).element_id)
     self._rhand_geomids = set(physics.bind(self._rhand_geoms).element_id)
     self._hand_geomids = self._lhand_geomids | self._rhand_geomids
-    self._randomize_targets(physics)
+    self._randomize_targets(physics, random_state)
     self._must_randomize_targets = False
     for target in itertools.chain(*self._targets):
       target._specific_collision_geom_ids = self._hand_geomids  # pylint: disable=protected-access
@@ -217,7 +217,7 @@ class TwoTouch(composer.Task):
   def before_step(self, physics, action, random_state):
     super().before_step(physics, action, random_state)
     if self._must_randomize_targets:
-      self._randomize_targets(physics)
+      self._randomize_targets(physics, random_state)
       self._must_randomize_targets = False
 
   def should_terminate_episode(self, physics):
