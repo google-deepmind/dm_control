@@ -17,6 +17,7 @@
 
 import abc
 import collections
+import copy
 import os
 import weakref
 
@@ -54,6 +55,8 @@ class _ObservableKeys:
     self._observables = observables
 
   def __getattr__(self, name):
+    if name.startswith('__'):
+      raise AttributeError(name)
     try:
       model_identifier = self._entity.mjcf_model.full_identifier
     except AttributeError as exc:
@@ -225,6 +228,16 @@ class Entity(metaclass=abc.ABCMeta):
     self._build(*args, **kwargs)
     self._observables = self._build_observables()
     self._observables.set_options(observable_options)
+
+  def __deepcopy__(self, memo):
+    clone = type(self).__new__(type(self))
+    memo[id(self)] = clone
+    # deepcopy otherwise keeps weak references pointing to the original tree.
+    memo[id(self._observables._entity)] = weakref.proxy(clone)
+    if self.parent is not None:
+      memo[id(self._parent)] = weakref.ref(copy.deepcopy(self.parent, memo))
+    clone.__dict__.update(copy.deepcopy(self.__dict__, memo))
+    return clone
 
   @abc.abstractmethod
   def _build(self, *args, **kwargs):

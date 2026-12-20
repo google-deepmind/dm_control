@@ -476,12 +476,14 @@ class SkinAsset(BaseAsset):
   __slots__ = ('skin', 'parent', '_cached_revision', '_cached_contents')
 
   def __init__(self, contents, parent, extension, prefix=''):
-    self.skin = skin.parse(
-        contents, lambda body_name: parent.root.find('body', body_name))
     self.parent = parent
+    self.skin = skin.parse(contents, self._get_body)
     self._cached_revision = -1
     self._cached_contents = None
     super().__init__(extension, prefix)
+
+  def _get_body(self, body_name):
+    return self.parent.root.find('body', body_name)
 
   @property
   def contents(self):

@@ -19,6 +19,7 @@ The file format is described at http://mujoco.org/book/XMLreference.html#skin.
 """
 
 import collections
+import functools
 import io
 import struct
 import numpy as np
@@ -51,7 +52,7 @@ def parse(contents, body_getter):
   bones = []
   for _ in range(nbone):
     body_name = f.read(MAX_BODY_NAME_LENGTH).decode().split('\0')[0]
-    body = lambda body_name=body_name: body_getter(body_name)
+    body = functools.partial(body_getter, body_name)
     bindpos = np.asarray(struct.unpack('<fff', f.read(4*3)), dtype=float)
     bindquat = np.asarray(struct.unpack('<ffff', f.read(4*4)), dtype=float)
     vertex_count = struct.unpack('<i', f.read(4))[0]

@@ -15,6 +15,9 @@
 
 """Tests for `dm_control.manipulation_suite`."""
 
+import copy
+import gc
+
 from absl import flags
 from absl.testing import absltest
 from absl.testing import parameterized
@@ -61,6 +64,38 @@ class ManipulationTest(parameterized.TestCase):
   def _validate_discount(self, discount):
     self.assertIsInstance(discount, float)
     self.assertBetween(discount, 0, 1)
+
+  def test_deepcopy_pending_joint_update(self):
+    with manipulation.load('reach_duplo_features', seed=3) as env:
+      env.reset()
+      env.physics.bind(env.task.arm.joints).qpos += 0.4
+      with copy.deepcopy(env) as clone:
+        np.testing.assert_array_equal(
+            env.physics.bind(env.task.hand.tool_center_point).xpos,
+            clone.physics.bind(clone.task.hand.tool_center_point).xpos)
+
+  def test_deepcopy_running_environment(self):
+    env = manipulation.load('reach_duplo_features', seed=3)
+    env.reset()
+    action = np.full(env.action_spec().shape, 0.1)
+    env.step(action)
+    snapshot = env.physics.get_state()
+    clone = copy.deepcopy(env)
+    self.addCleanup(clone.close)
+    self.assertIsNot(clone.physics.model.ptr, env.physics.model.ptr)
+    self.assertEqual(clone.physics.time(), env.physics.time())
+    expected = env.step(action)
+    np.testing.assert_array_equal(clone.physics.get_state(), snapshot)
+    next_episode = env.reset()
+    env.close()
+    del env
+    gc.collect()
+
+    actual = clone.step(action)
+    self.assertAlmostEqual(actual.reward, expected.reward)
+    for original, copied in ((expected, actual), (next_episode, clone.reset())):
+      for key, value in original.observation.items():
+        np.testing.assert_allclose(copied.observation[key], value, atol=1e-12)
 
   @parameterized.parameters(*manipulation.ALL)
   def test_task_runs(self, task_name):

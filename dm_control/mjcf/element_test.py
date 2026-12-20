@@ -25,6 +25,7 @@ import traceback
 from absl.testing import absltest
 from absl.testing import parameterized
 from dm_control import mjcf
+from dm_control.mjcf import attribute
 from dm_control.mjcf import element
 from dm_control.mjcf import namescope
 from dm_control.mjcf import parser
@@ -296,6 +297,29 @@ class ElementTest(parameterized.TestCase):
     spatial_4.add('site', site='foo')
 
     self.assertIsNotSame(spatial_3, spatial_4)
+
+  def testDeepCopySkinBodyLookup(self):
+    root = mjcf.RootElement()
+    root.worldbody.add('body', name='torso')
+    path = os.path.join(_ASSETS_DIR, 'skins/test_skin.skn')
+    with open(path, 'rb') as f:
+      asset = attribute.SkinAsset(f.read(), root, '.skn')
+    copied_root, copied_asset = copy.deepcopy((root, asset))
+    self.assertIs(copied_asset.skin.bones[0].body(),
+                  copied_root.find('body', 'torso'))
+
+  def testDeepCopyWithAttachments(self):
+    root = mjcf.RootElement(model='root')
+    child = mjcf.RootElement(model='child')
+    site = child.worldbody.add('site', name='tip')
+    root.attach(child)
+    copied_root, copied_child, copied_site = copy.deepcopy((root, child, site))
+    self.assertIs(copied_child.parent_model, copied_root)
+    self.assertIs(copied_child.find('site', 'tip'), copied_site)
+    self.assertIs(copied_site.spec, site.spec)
+    copied_child.model = 'other'
+    self.assertEqual(copied_site.full_identifier, 'other/tip')
+    self.assertEqual(site.full_identifier, 'child/tip')
 
   def testCopy(self):
     mujoco = parser.from_path(_TEST_MODEL_XML)
