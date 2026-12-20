@@ -207,6 +207,8 @@ class Application:
         views.ColumnTextView(Help()), views.PanelLocation.TOP_RIGHT)
     status_view_toggle()
 
+    self._pressed_keys = set()
+    self._window.keyboard.on_key += self._track_key
     self._input_map = user_input.InputMap(
         self._window.mouse, self._window.keyboard)
     self._input_map.bind(self._pause_subject.toggle, _PAUSE)
@@ -216,6 +218,17 @@ class Application:
     self._input_map.bind(self._restart_runtime, _RESTART)
     self._input_map.bind(help_view_toggle, _HELP)
     self._input_map.bind(status_view_toggle, _STATUS)
+
+  def _track_key(self, key, action, modifiers):
+    del modifiers
+    if action == user_input.PRESS:
+      self._pressed_keys.add(key)
+    elif action == user_input.RELEASE:
+      self._pressed_keys.discard(key)
+
+  def is_key_down(self, key):
+    """Returns whether a user_input key is held as of the last event poll."""
+    return key in self._pressed_keys
 
   def _on_reload(self, zoom_to_scene=False):
     """Perform initialization related to Physics reload.

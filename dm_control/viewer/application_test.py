@@ -20,6 +20,8 @@ from unittest import mock
 from absl.testing import absltest
 from absl.testing import parameterized
 from dm_control.viewer import application
+from dm_control.viewer import user_input
+from dm_control.viewer import util
 import dm_env
 from dm_env import specs
 import numpy as np
@@ -29,7 +31,8 @@ class ApplicationTest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
-    with mock.patch(application.__name__ + '.gui'):
+    with mock.patch(application.__name__ + '.gui') as gui:
+      gui.RenderWindow.return_value.keyboard.on_key = util.QuietSet()
       self.app = application.Application()
 
     self.app._viewer = mock.MagicMock()
@@ -42,6 +45,26 @@ class ApplicationTest(parameterized.TestCase):
     self.app._environment = self.environment
     self.agent = mock.MagicMock()
     self.loader = lambda: self.environment
+
+  def test_held_keys_follow_press_and_release(self):
+    up, down = user_input.KEY_UP, user_input.KEY_DOWN
+
+    def send(key, action, mods=user_input.MOD_NONE):
+      for callback in list(self.app._window.keyboard.on_key):
+        callback(key, action, mods)
+
+    self.assertFalse(self.app.is_key_down(up))
+    send(up, user_input.PRESS)
+    self.assertTrue(self.app.is_key_down(up))
+    send(up, user_input.REPEAT)
+    send(down, user_input.PRESS)
+    self.assertTrue(self.app.is_key_down(up))
+    self.assertTrue(self.app.is_key_down(down))
+    send(up, user_input.RELEASE, user_input.MOD_SHIFT)
+    self.assertFalse(self.app.is_key_down(up))
+    self.assertTrue(self.app.is_key_down(down))
+    send(down, user_input.RELEASE)
+    self.assertFalse(self.app.is_key_down(down))
 
   def test_on_reload_defers_viewer_initialization_until_tick(self):
     self.app._on_reload(zoom_to_scene=True)

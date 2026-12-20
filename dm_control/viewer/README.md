@@ -53,6 +53,27 @@ The viewer contains a built in help screen that can be brought up by pressing
 `F1`. You will find a comprehensive description of keyboard and mouse controls
 there.
 
+To control an actuator continuously, read the held keys in the policy on
+each control step. This keeps the action rate independent of keyboard
+auto-repeat. Press Space to unpause, then hold Up or Down to push the cart.
+Holding both cancels the input.
+
+```python
+from dm_control import suite
+from dm_control.viewer import application
+from dm_control.viewer import user_input
+import numpy as np
+
+app = application.Application()
+
+def keyboard_policy(time_step):
+    up = app.is_key_down(user_input.KEY_UP)
+    down = app.is_key_down(user_input.KEY_DOWN)
+    return np.array([float(up) - float(down)])
+
+app.launch(suite.load("cartpole", "balance"), policy=keyboard_policy)
+```
+
 ## Status view
 
 Displays status of the simulation:
