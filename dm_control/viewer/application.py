@@ -196,6 +196,7 @@ class Application:
         self._time_multiplier, self._pause_subject, self._frame_timer)
 
     self._runtime = None
+    self._rendered_model = None
     self._environment_loader = None
     self._environment = None
     self._policy = None
@@ -289,8 +290,9 @@ class Application:
 
   def _restart_runtime(self):
     """Restarts the episode, resetting environment, model, and data."""
-    if self._runtime:
-      self._runtime.stop()
+    if self._runtime is None:
+      return
+    self._runtime.stop()
     self._load_environment(zoom_to_scene=False)
 
     if self._policy:
@@ -300,6 +302,50 @@ class Application:
   def _advance_simulation(self):
     if self._runtime:
       self._runtime.single_step()
+
+  def __enter__(self):
+    return self
+
+  def __exit__(self, exc_type, exc_value, traceback):
+    self.close()
+
+  def close(self):
+    """Releases rendering resources and closes the window."""
+    self._viewer.deinitialize()
+    self._renderer.release()
+    self._window.close()
+
+  @property
+  def keyboard(self):
+    """Window keyboard. Register callbacks with keyboard.on_key += callback."""
+    return self._window.keyboard
+
+  def _render_frame(self):
+    self._viewport.set_size(*self._window.shape)
+    self._tick()
+    return self._renderer.pixels
+
+  def render(self, environment):
+    """Displays one frame and processes input on the main thread.
+
+    The caller owns reset and stepping. Use an Application context manager to
+    close the window on exit, including when the caller raises an exception.
+
+    Args:
+      environment: An initialized control environment.
+
+    Returns:
+      False if the window was closed, True if a frame was drawn.
+    """
+    if self._window.should_close():
+      return False
+    if (self._environment is not environment or
+        self._rendered_model is not environment.physics.model):
+      self._environment = environment
+      self._rendered_model = environment.physics.model
+      self._on_reload(zoom_to_scene=True)
+    self._window.update(self._render_frame)
+    return True
 
   def launch(self, environment_loader, policy=None):
     """Starts the viewer with the specified policy and environment.
@@ -324,10 +370,6 @@ class Application:
     else:
       self._environment_loader = lambda: environment_loader
     self._policy = policy
-    self._load_environment(zoom_to_scene=True)
-    def tick():
-      self._viewport.set_size(*self._window.shape)
-      self._tick()
-      return self._renderer.pixels
-    self._window.event_loop(tick_func=tick)
-    self._window.close()
+    with self:
+      self._load_environment(zoom_to_scene=True)
+      self._window.event_loop(tick_func=self._render_frame)

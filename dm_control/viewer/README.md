@@ -20,6 +20,24 @@ viewer.launch(env)
 For convenience we also provide a viewer launch script for the Control Suite in
 `dm_control/suite/explore.py`.
 
+## Rendering one frame at a time
+
+To drive the simulation yourself, create the window on the main thread and
+call `render` to draw the current state and process window events. The caller
+controls stepping and resets, even when the viewer's pause key is pressed.
+
+```python
+from dm_control import suite
+from dm_control.viewer import application
+
+env = suite.load("cartpole", "balance")
+env.reset()
+with application.Application() as app:
+    app.keyboard.on_key += lambda key, *_: print(key)
+    while app.render(env):
+        env.step([0.0])
+```
+
 ## Viewing the environment with a policy in the loop
 
 The viewer is also capable of running the environment with a policy in the loop

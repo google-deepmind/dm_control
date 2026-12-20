@@ -75,6 +75,35 @@ class ApplicationTest(parameterized.TestCase):
     self.app.launch(self.loader, self.agent)
     self.app._viewer.zoom_to_scene()
 
+  def test_render_without_runtime(self):
+    self.app._window.should_close.return_value = False
+    self.app._window.shape = (320, 240)
+    self.app._window.update.side_effect = lambda render: render()
+    with mock.patch.object(self.app, '_perform_deferred_reload') as reload:
+      with self.app:
+        self.assertTrue(self.app.render(self.environment))
+        self.app._pause_subject.toggle()
+        self.app._restart_runtime()
+        self.assertTrue(self.app.render(self.environment))
+        reload.assert_called_once()
+        self.environment.physics.model = mock.Mock()
+        self.assertTrue(self.app.render(self.environment))
+        self.assertEqual(reload.call_count, 2)
+        self.app._window.should_close.return_value = True
+        self.assertFalse(self.app.render(self.environment))
+    self.assertEqual(self.app._viewer.render.call_count, 3)
+    self.environment.step.assert_not_called()
+    self.environment.reset.assert_not_called()
+    self.app._window.close.assert_called_once()
+
+  def test_closes_on_render_error(self):
+    self.app._window.should_close.return_value = False
+    self.app._window.update.side_effect = RuntimeError('render failed')
+    with self.assertRaisesRegex(RuntimeError, 'render failed'):
+      with self.app:
+        self.app.render(self.environment)
+    self.app._window.close.assert_called_once()
+
   def test_tick_runtime(self):
     self.app._runtime = mock.MagicMock()
     self.app._pause_subject.value = False
