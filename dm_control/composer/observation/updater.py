@@ -155,7 +155,7 @@ class Updater:
         self._enabled_list.extend(enabled_dict.values())
     else:
       self._enabled_structure = make_buffers_dict(self._observables)
-      self._enabled_list = self._enabled_structure.values()
+      self._enabled_list = list(self._enabled_structure.values())
 
     self._step_counter = 0
     for enabled in self._enabled_list:
@@ -163,6 +163,12 @@ class Updater:
       enabled.buffer.insert(
           0, first_delay,
           enabled.observation_callable())
+
+  def rebind(self, physics, random_state):
+    """Rebuilds observation callables without resetting buffers or schedules."""
+    for enabled in self._enabled_list:
+      enabled.observation_callable = enabled.observable.observation_callable(
+          physics, random_state)
 
   def observation_spec(self):
     """The observation specification for this environment.

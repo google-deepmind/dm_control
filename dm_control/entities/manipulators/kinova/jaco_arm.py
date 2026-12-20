@@ -137,18 +137,20 @@ class JacoArmObservables(base.JointsObservables):
   def joints_pos(self):
     # Because most of the Jaco arm joints are unlimited, we return the joint
     # angles as sine/cosine pairs so that the observations are bounded.
-    def get_sin_cos_joint_angles(physics):
-      joint_pos = physics.bind(self._entity.joints).qpos
-      return np.vstack([np.sin(joint_pos), np.cos(joint_pos)]).T
-    return observable.Generic(get_sin_cos_joint_angles)
+    return observable.Generic(self._get_sin_cos_joint_angles)
+
+  def _get_sin_cos_joint_angles(self, physics):
+    joint_pos = physics.bind(self._entity.joints).qpos
+    return np.vstack([np.sin(joint_pos), np.cos(joint_pos)]).T
 
   @define.observable
   def joints_torque(self):
     # MuJoCo's torque sensors are 3-axis, but we are only interested in torques
     # acting about the axis of rotation of the joint. We therefore project the
     # torques onto the joint axis.
-    def get_torques(physics):
-      torques = physics.bind(self._entity.joint_torque_sensors).sensordata
-      joint_axes = physics.bind(self._entity.joints).axis
-      return np.einsum('ij,ij->i', torques.reshape(-1, 3), joint_axes)
-    return observable.Generic(get_torques)
+    return observable.Generic(self._get_torques)
+
+  def _get_torques(self, physics):
+    torques = physics.bind(self._entity.joint_torque_sensors).sensordata
+    joint_axes = physics.bind(self._entity.joints).axis
+    return np.einsum('ij,ij->i', torques.reshape(-1, 3), joint_axes)

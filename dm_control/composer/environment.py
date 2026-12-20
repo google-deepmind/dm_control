@@ -15,6 +15,7 @@
 
 """RL environment classes for Composer tasks."""
 
+import copy
 import enum
 import warnings
 import weakref
@@ -24,6 +25,7 @@ from dm_control import mjcf
 from dm_control.composer import observation
 from dm_control.rl import control
 import dm_env
+import mujoco
 import numpy as np
 
 warnings.simplefilter('always', DeprecationWarning)
@@ -373,6 +375,28 @@ class Environment(_CommonEnvironment, dm_env.Environment):
           logging.error('Error during episode reset: %s', repr(e))
         else:
           raise
+
+  def __deepcopy__(self, memo):
+    """Copies an episode, preserving the current physics and observation state.
+
+    As with Python deepcopy, custom functions are shared. Callbacks that hold
+    mutable task state should be bound methods rather than closures.
+    """
+    clone = type(self).__new__(type(self))
+    memo[id(self)] = clone
+    physics = self._physics.copy()
+    # Physics.copy runs after_reset with actuation disabled. Restore the exact
+    # step state, including accelerations used by the next integration step.
+    mujoco.mj_copyData(
+        physics.data.ptr, physics.model.ptr, self._physics.data.ptr)
+    if self._physics.is_dirty:
+      physics.mark_as_dirty()
+    physics.legacy_step = self._physics.legacy_step
+    memo[id(self._physics)] = physics
+    memo[id(self._physics_proxy)] = weakref.proxy(physics)
+    clone.__dict__.update(copy.deepcopy(self.__dict__, memo))
+    clone._observation_updater.rebind(clone.physics, clone.random_state)
+    return clone
 
   def _reset_attempt(self):
     if self._recompile_mjcf_every_episode or self._mjcf_never_compiled:

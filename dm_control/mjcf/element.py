@@ -660,6 +660,23 @@ class _ElementImpl(base.Element):
     self.namescope.increment_revision()
     return new_element
 
+  def __deepcopy__(self, memo):
+    # Attachments share elements and namescopes. Copy the graph once, keeping
+    # the common XML schema rather than recursively copying its definitions.
+    clone = type(self).__new__(type(self))
+    memo[id(self)] = clone
+    memo[id(self._spec)] = self._spec
+    for cls in type(self).__mro__:
+      for slot in vars(cls).get('__slots__', ()):
+        if slot == '__weakref__':
+          continue
+        try:
+          value = object.__getattribute__(self, slot)
+        except AttributeError:
+          continue
+        object.__setattr__(clone, slot, copy.deepcopy(value, memo))
+    return clone
+
   def __getattr__(self, name):
     if self._last_attribute_error:
       # This means that we got here through a @property raising AttributeError.
@@ -1313,9 +1330,6 @@ class RootElement(_ElementImpl):
                             model_dir=self.namescope.model_dir)
     new_model.include_copy(self)
     return new_model
-
-  def __deepcopy__(self, _):
-    return self.__copy__()
 
   def is_same_as(self, other):
     if other is None or other.spec != self._spec:
