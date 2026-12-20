@@ -25,7 +25,7 @@ complex control tasks:
 -   [`dm_control.mjcf`]: A library for composing and modifying MuJoCo MJCF
     models in Python.
 
--   `dm_control.composer`: A library for defining rich RL environments from
+-   [`dm_control.composer`]: A library for defining rich RL environments from
     reusable, self-contained components.
 
 -   [`dm_control.locomotion`]: Additional libraries for custom tasks.
@@ -131,6 +131,7 @@ setting the environment variable `MUJOCO_EGL_DEVICE_ID=` to the target GPU ID.
 [publication]: https://doi.org/10.1016/j.simpa.2020.100022
 [`ctypes`]: https://docs.python.org/3/library/ctypes.html
 [`dm_control.mjcf`]: dm_control/mjcf/README.md
+[`dm_control.composer`]: dm_control/composer/README.md
 [`dm_control.mujoco`]: dm_control/mujoco/README.md
 [`dm_control.suite`]: dm_control/suite/README.md
 [`dm_control.viewer`]: dm_control/viewer/README.md
