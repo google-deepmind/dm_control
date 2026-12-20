@@ -188,6 +188,7 @@ class OffScreenRenderer(BaseRenderer):
   def _render_on_gl_thread(self, viewport, scene):
     mujoco.mjr_setBuffer(mujoco.mjtFramebuffer.mjFB_OFFSCREEN,
                          self._mujoco_context.ptr)
+    self._mujoco_context.upload_dirty_hfields()
     mujoco.mjr_render(viewport.mujoco_rect, scene.ptr, self._mujoco_context.ptr)
     self._render_components(self._mujoco_context, viewport)
     mujoco.mjr_readPixels(self._rgb_buffer, None, viewport.mujoco_rect,

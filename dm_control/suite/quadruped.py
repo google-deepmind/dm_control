@@ -30,7 +30,6 @@ import numpy as np
 from scipy import ndimage
 
 enums = mjbindings.enums
-mjlib = mjbindings.mjlib
 
 
 _DEFAULT_TIME_LIMIT = 20
@@ -384,14 +383,7 @@ class Escape(base.Task):
     physics.model.hfield_data[start_idx:start_idx+res**2] = terrain.ravel()
     super().initialize_episode(physics)
 
-    # If we have a rendering context, we need to re-upload the modified
-    # heightfield data.
-    if physics.contexts:
-      with physics.contexts.gl.make_current() as ctx:
-        ctx.call(mjlib.mjr_uploadHField,
-                 physics.model.ptr,
-                 physics.contexts.mujoco.ptr,
-                 _HEIGHTFIELD_ID)
+    physics.model.mark_hfield_dirty(_HEIGHTFIELD_ID)
 
     # Initial configuration.
     orientation = self.random.randn(4)
