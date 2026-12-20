@@ -28,6 +28,29 @@ import numpy as np
 
 class RandomGoalMazeTest(absltest.TestCase):
 
+  def test_shuffling_preserves_caller_target_builders(self):
+    builders = [
+        functools.partial(target_sphere.TargetSphere, radius=radius)
+        for radius in (0.2, 0.4)
+    ]
+    original = list(builders)
+    task = random_goal_maze.ManyHeterogeneousGoalsMaze(
+        walker=cmu_humanoid.CMUHumanoid(),
+        maze_arena=mazes.RandomMazeWithTargets(
+            x_cells=11, y_cells=11, xy_scale=3, max_rooms=4,
+            room_min_size=4, room_max_size=5, spawns_per_room=1,
+            targets_per_room=3),
+        target_type_proportions=[1, 1],
+        control_timestep=.03,
+        physics_timestep=.005,
+        target_builders=builders,
+        target_type_rewards=[1., -1.],
+        shuffle_target_builders=True,
+    )
+
+    task._get_targets(2, np.random.RandomState(0))
+    self.assertEqual(builders, original)
+
   def test_observables(self):
     walker = cmu_humanoid.CMUHumanoid()
 

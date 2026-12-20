@@ -367,7 +367,7 @@ class ManyHeterogeneousGoalsMaze(NullGoalMaze):
         physics_timestep=physics_timestep,
         control_timestep=control_timestep)
     self._active_targets = []
-    self._target_builders = target_builders
+    self._target_builders = list(target_builders)
     self._target_type_rewards = tuple(target_type_rewards)
     self._target_type_fractions = (
         np.array(target_type_proportions, dtype=float) /

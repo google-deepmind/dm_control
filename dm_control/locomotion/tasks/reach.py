@@ -71,7 +71,7 @@ class TwoTouch(composer.Task):
     self._rhand_geoms = self._rhand_body.find_all('geom')
 
     self._targets = []
-    self._target_builders = target_builders
+    self._target_builders = list(target_builders)
     self._target_type_rewards = tuple(target_type_rewards)
     self._shuffle_target_builders = shuffle_target_builders
 
