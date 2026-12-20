@@ -274,6 +274,10 @@ class GlfwWindow:
     """Closes the deleted window."""
     self.close()
 
+  def should_close(self):
+    """Returns whether the window is closed or has received a close request."""
+    return self._context is None or glfw.window_should_close(self._context.window)
+
   def event_loop(self, tick_func):
     """Runs the window's event loop.
 
@@ -282,7 +286,7 @@ class GlfwWindow:
     Args:
       tick_func: A callable, function to call every frame.
     """
-    while not glfw.window_should_close(self._context.window):
+    while not self.should_close():
       self.update(tick_func)
 
   def update(self, render_func):
