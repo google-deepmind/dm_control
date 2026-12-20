@@ -119,13 +119,13 @@ Consider the following MJCF model:
 <mujoco model="test">
   <default>
     <default class="brick">
-      <geom rgba="1 0 0 1"/>
+      <geom size="0.1" rgba="1 0 0 1"/>
     </default>
   </default>
   <worldbody>
     <body name="foo">
       <freejoint/>
-      <inertial pos="0 0 0" mass="1"/>
+      <inertial pos="0 0 0" mass="1" diaginertia="0.1 0.1 0.1"/>
       <body name="bar">
         <joint name="my_hinge" type="hinge"/>
         <geom name="my_geom" pos="0 1 2" class="brick"/>
@@ -145,8 +145,8 @@ my_geom = mjcf_model.worldbody.body['foo'].body['bar'].geom['my_geom']
 print(isinstance(mjcf_model, mjcf.Element)) # True
 print(my_geom.name)    # 'my_geom'
 print(my_geom.pos)     # np.array([0., 1., 2.], dtype=float)
-print(my_geom.class)   # SyntaxError
-print(my_geom.dclass)  # 'brick'
+# print(my_geom.class)  # SyntaxError
+print(my_geom.dclass)  # The default element for 'brick'
 ```
 
 Note that attribute values in the object model are **not** affected by defaults:
@@ -155,6 +155,19 @@ Note that attribute values in the object model are **not** affected by defaults:
 print(mjcf_model.default.default['brick'].geom.rgba)  # [1, 0, 0, 1]
 print(my_geom.rgba)  # None
 ```
+
+To read the color after MuJoCo applies defaults, compile the model and bind
+the element to the resulting physics instance:
+
+```python
+physics = mjcf.Physics.from_mjcf_model(mjcf_model)
+print(physics.bind(my_geom).rgba)  # [1. 0. 0. 1.]
+print(my_geom.rgba)                # None
+```
+
+You can reuse this physics instance while traversing the model. If you edit
+the XML attributes or defaults, recompile to see the changes. Only fields
+available in the compiled model can be read this way.
 
 ### Finding elements without traversing
 
