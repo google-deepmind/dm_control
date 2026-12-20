@@ -47,6 +47,48 @@ def random_policy(time_step):
 viewer.launch(env, policy=random_policy)
 ```
 
+## Rendering during a variable-duration action
+
+If your task owns the physics loop, keep the physics timestep fixed and vary
+the number of steps for which you hold each action. Render from the main
+thread inside that loop. For example, the two actions below last 20 ms and
+100 ms of simulation time. Each produces one reward, regardless of the
+number of frames displayed.
+
+```python
+from dm_control import suite
+from dm_control.rl import control
+from dm_control.viewer import application
+
+env = suite.load("cartpole", "balance", task_kwargs={"random": 0})
+env.reset()
+physics = env.physics
+with application.Application() as app:
+    for action, duration in [([0.2], 0.02), ([-0.2], 0.10)]:
+        steps = control.compute_n_steps(duration, physics.timestep())
+        env.task.before_step(action, physics)
+        for _ in range(steps):
+            physics.step()
+            if not app.render(env):
+                break
+        else:
+            env.task.after_step(physics)
+            print(env.task.get_reward(physics))
+            continue
+        break
+```
+
+This standalone loop illustrates where to render in a custom task. It
+bypasses `env.step`, so your loop is responsible for episode limits and
+resets. To draw fewer frames, call `render` every few physics steps.
+Rendering does not set the wall-clock speed.
+
+For a Composer environment that already handles stepping, keep calling
+`env.step(action)` and register an `after_substep` hook instead. Call
+`app.render(env)` from the hook and check the return value in your outer
+loop after the current control step finishes. Do not call `step` or
+`viewer.launch` from the hook.
+
 ## Keyboard and mouse controls
 
 The viewer contains a built in help screen that can be brought up by pressing
