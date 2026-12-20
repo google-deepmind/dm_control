@@ -824,6 +824,7 @@ class Camera:
     """Performs only those rendering calls that require an OpenGL context."""
 
     # Render the scene.
+    self._physics.contexts.mujoco.upload_dirty_hfields()
     mujoco.mjr_render(self._rect, self._scene.ptr,
                       self._physics.contexts.mujoco.ptr)
 

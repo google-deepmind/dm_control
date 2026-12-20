@@ -19,6 +19,7 @@
 import contextlib
 import copy
 import ctypes
+import operator
 from typing import Any, TYPE_CHECKING, Union
 import weakref
 
@@ -269,6 +270,22 @@ class MjModel(metaclass=_MjModelMeta):
   def __init__(self, model_ptr):
     """Creates a new MjModel instance from a mujoco.MjModel."""
     self._model = model_ptr
+    self._render_contexts = weakref.WeakSet()
+
+  def mark_hfield_dirty(self, hfield_id):
+    """Marks a height field for upload on each context's next render.
+
+    Call this after modifying the corresponding slice of hfield_data.
+    Contexts created later already load the updated data at construction.
+
+    Args:
+      hfield_id: Integer index of the modified height field.
+    """
+    hfield_id = operator.index(hfield_id)
+    if not 0 <= hfield_id < self.nhfield:
+      raise IndexError(f"Invalid height field ID: {hfield_id}")
+    for context in self._render_contexts:
+      context._dirty_hfields.add(hfield_id)  # pylint: disable=protected-access
 
   @property
   def ptr(self):
@@ -279,7 +296,7 @@ class MjModel(metaclass=_MjModelMeta):
     return self._model
 
   def __setstate__(self, state):
-    self._model = state
+    self.__init__(state)
 
   def __copy__(self):
     new_model_ptr = copy.copy(self._model)
@@ -625,6 +642,15 @@ class MjrContext:
     gl_context.keep_alive(ptr)
     gl_context.increment_refcount()
     self._ptr = weakref.ref(ptr)
+    self._model = model
+    self._dirty_hfields = set()
+    model._render_contexts.add(self)  # pylint: disable=protected-access
+
+  def upload_dirty_hfields(self):
+    """Uploads changed height fields with this context current."""
+    while self._dirty_hfields:
+      mujoco.mjr_uploadHField(self._model.ptr, self.ptr,
+                              self._dirty_hfields.pop())
 
   @property
   def ptr(self):

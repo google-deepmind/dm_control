@@ -17,11 +17,8 @@
 
 from dm_control import composer
 from dm_control.locomotion.arenas import assets as locomotion_arenas_assets
-from dm_control.mujoco.wrapper import mjbindings
 import numpy as np
 from scipy import ndimage
-
-mjlib = mjbindings.mjlib
 
 _TOP_CAMERA_DISTANCE = 100
 _TOP_CAMERA_Y_PADDING_FACTOR = 1.1
@@ -121,14 +118,7 @@ class Bowl(composer.Arena):
       start_idx = physics.bind(self._hfield).adr
       physics.model.hfield_data[start_idx:start_idx+res**2] = terrain.ravel()
 
-      # If we have a rendering context, we need to re-upload the modified
-      # heightfield data.
-      if physics.contexts:
-        with physics.contexts.gl.make_current() as ctx:
-          ctx.call(mjlib.mjr_uploadHField,
-                   physics.model.ptr,
-                   physics.contexts.mujoco.ptr,
-                   physics.bind(self._hfield).element_id)
+      physics.model.mark_hfield_dirty(physics.bind(self._hfield).element_id)
 
   @property
   def ground_geoms(self):

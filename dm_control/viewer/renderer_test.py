@@ -19,6 +19,8 @@ from unittest import mock
 
 from absl.testing import absltest
 from absl.testing import parameterized
+from dm_control import _render
+from dm_control.mujoco import engine
 from dm_control.mujoco import wrapper
 from dm_control.mujoco.wrapper.mjbindings import enums
 from dm_control.viewer import renderer
@@ -65,6 +67,48 @@ class BaseRendererTest(absltest.TestCase):
     self.renderer._render_components(self.context, self.viewport)
     self.assertEqual(0, regular_component.call_order)
     self.assertEqual(1, screen_capture_component.call_order)
+
+
+class HeightFieldTest(absltest.TestCase):
+
+  @mock.patch.object(renderer, 'mujoco', mujoco)
+  def test_updates_each_context_once(self):
+    physics = engine.Physics.from_xml_string("""
+        <mujoco>
+          <asset><hfield name="h" nrow="5" ncol="5" size="1 1 .5 .1"/></asset>
+          <worldbody>
+            <camera name="cam" pos="0 -2 2" xyaxes="1 0 0 0 1 1"/>
+            <geom type="hfield" hfield="h"/>
+          </worldbody>
+        </mujoco>""")
+    self.addCleanup(physics.free)
+    camera = engine.Camera(physics, height=128, width=128, camera_id='cam')
+    surface = _render.Renderer(max_width=128, max_height=128)
+    viewer = renderer.OffScreenRenderer(physics.model, surface)
+    self.addCleanup(viewer.release)
+    viewport = renderer.Viewport(128, 128)
+
+    def render_viewer():
+      camera.update()
+      viewer.render(viewport, camera.scene)
+      return viewer.pixels.copy()
+
+    for invalid_id in (-1, 1):
+      with self.assertRaises(IndexError):
+        physics.model.mark_hfield_dirty(invalid_id)
+    before = render_viewer()
+    camera_before = camera.render().copy()
+    with mock.patch.object(mujoco, 'mjr_uploadHField',
+                           wraps=mujoco.mjr_uploadHField) as upload:
+      physics.model.hfield_data[12] = .8
+      physics.model.mark_hfield_dirty(0)
+      physics.model.mark_hfield_dirty(0)
+      upload.assert_not_called()
+      self.assertFalse(np.array_equal(camera_before, camera.render()))
+      self.assertFalse(np.array_equal(before, render_viewer()))
+      camera.render()
+      render_viewer()
+      self.assertEqual(upload.call_count, 2)
 
 
 @absltest.skip('b/222664582')
