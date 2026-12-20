@@ -106,7 +106,12 @@ class HDF5TrajectoryLoader(TrajectoryLoader):
         continue
       elif field.type not in (descriptor.FieldDescriptor.TYPE_GROUP,
                               descriptor.FieldDescriptor.TYPE_MESSAGE):
-        if field.label == descriptor.FieldDescriptor.LABEL_REPEATED:
+        # Protobuf 7 removed label, while older releases lack is_repeated.
+        if hasattr(field, 'is_repeated'):
+          repeated = field.is_repeated
+        else:
+          repeated = field.label == descriptor.FieldDescriptor.LABEL_REPEATED
+        if repeated:
           getattr(proto, field.name).extend(h5_group.attrs[field.name])
         else:
           setattr(proto, field.name, h5_group.attrs[field.name])
