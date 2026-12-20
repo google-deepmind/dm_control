@@ -19,6 +19,7 @@ from absl.testing import absltest
 from absl.testing import parameterized
 from dm_control.locomotion.examples import basic_cmu_2019
 from dm_control.locomotion.examples import basic_rodent_2020
+from dm_control.locomotion.props import target_sphere
 import numpy as np
 
 
@@ -77,6 +78,23 @@ class ExampleEnvironmentsTest(parameterized.TestCase):
           self._validate_discount(time_step.discount)
         action = random_state.uniform(action_spec.minimum, action_spec.maximum)
         env.step(action)
+
+  def test_fixed_forage_colors(self):
+    env = basic_cmu_2019.cmu_humanoid_heterogeneous_forage(
+        random_state=np.random.RandomState(0), shuffle_target_builders=False)
+    self.addCleanup(env.close)
+    for channel, reward in [(1, 30.), (0, -10.)]:
+      env.reset()
+      target = next(
+          entity for entity in env.task.root_entity.iter_entities()
+          if isinstance(entity, target_sphere.TargetSphere)
+          and entity.material.texture.rgb1[channel] > 0)
+      # Move the humanoid's root over the selected sphere.
+      env.physics.data.qpos[:2] = env.physics.bind(target.geom).xpos[:2]
+      env.physics.forward()
+      time_step = env.step(np.zeros(env.action_spec().shape))
+      self.assertTrue(target.activated)
+      self.assertAlmostEqual(time_step.reward, reward + 0.01)  # Alive bonus.
 
 if __name__ == '__main__':
   absltest.main()

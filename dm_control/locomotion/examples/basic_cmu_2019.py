@@ -161,8 +161,16 @@ def cmu_humanoid_maze_forage(random_state=None):
                               strip_singleton_obs_buffer_dim=True)
 
 
-def cmu_humanoid_heterogeneous_forage(random_state=None):
-  """Requires a CMU humanoid to find all items of a particular type in a maze."""
+def cmu_humanoid_heterogeneous_forage(
+    random_state=None, *, shuffle_target_builders=True):
+  """Requires a CMU humanoid to find all items of a particular type in a maze.
+
+  Args:
+    random_state: Random state passed to the Composer environment.
+    shuffle_target_builders: Randomize which color is rewarding each episode.
+      Set to False to always reward green targets (+30) and penalize red ones
+      (-10). Target locations are randomized in either case.
+  """
   level = ('*******\n'
            '*     *\n'
            '*  P  *\n'
@@ -210,7 +218,7 @@ def cmu_humanoid_heterogeneous_forage(random_state=None):
       randomize_spawn_rotation=False,
       target_type_rewards=[30., -10.],
       target_type_proportions=[1, 1],
-      shuffle_target_builders=True,
+      shuffle_target_builders=shuffle_target_builders,
       aliveness_reward=0.01,
       control_timestep=.03,
   )
