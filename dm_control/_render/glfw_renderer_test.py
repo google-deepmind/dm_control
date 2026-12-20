@@ -39,7 +39,8 @@ class GLFWContextTest(absltest.TestCase):
     with mock.patch(CONTEXT_PATH) as mock_glfw:
       mock_glfw.create_window.return_value = mock_context
       renderer = _render.Renderer(MAX_WIDTH, MAX_HEIGHT)
-    self.assertIs(renderer._context, mock_context)
+      self.assertIs(renderer._context, mock_context)
+      renderer.free()
 
   def test_make_current(self):
     mock_context = mock.MagicMock()
@@ -48,7 +49,8 @@ class GLFWContextTest(absltest.TestCase):
       renderer = _render.Renderer(MAX_WIDTH, MAX_HEIGHT)
       with renderer.make_current():
         pass
-    mock_glfw.make_context_current.assert_called_once_with(mock_context)
+      mock_glfw.make_context_current.assert_called_once_with(mock_context)
+      renderer.free()
 
   def test_freeing(self):
     mock_context = mock.MagicMock()

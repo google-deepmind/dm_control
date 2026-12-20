@@ -24,6 +24,8 @@ environment variable to 'glfw', 'egl', or 'osmesa'.
 
 import collections
 import os
+import subprocess
+import sys
 
 from absl import logging
 from dm_control._render import constants
@@ -70,6 +72,30 @@ _NO_RENDERER = (
 )
 
 
+def _select_backend(order):
+  """Probes candidates without locking this process to a PyOpenGL platform."""
+  importers = {names[0]: importer for names, importer in _ALL_RENDERERS}
+  candidates = [name.strip() for name in order.split(',')]
+  if not all(name in importers for name in candidates):
+    raise ValueError(
+        f'DM_CONTROL_GL_ORDER must list backends from {list(importers)}, '
+        f'got {order!r}.')
+  # A failed EGL import can leave PyOpenGL initialized for EGL. Only import
+  # the selected backend here. The last candidate raises its own error.
+  for name in candidates[:-1]:
+    result = subprocess.run(
+        [sys.executable, '-c',
+         'try:\n  from dm_control import _render\n'
+         'except ImportError:\n  raise SystemExit(2)'],
+        env=dict(os.environ, MUJOCO_GL=name), check=False)
+    if result.returncode == 2:
+      continue
+    result.check_returncode()
+    return name, importers[name]()
+  name = candidates[-1]
+  return name, importers[name]()
+
+
 if BACKEND is not None:
   # If a backend was specified, try importing it and error if unsuccessful.
   import_func = None
@@ -88,6 +114,8 @@ if BACKEND is not None:
   logging.info('MUJOCO_GL=%s, attempting to import specified OpenGL backend.',
                BACKEND)
   Renderer = import_func()
+elif 'DM_CONTROL_GL_ORDER' in os.environ:
+  BACKEND, Renderer = _select_backend(os.environ['DM_CONTROL_GL_ORDER'])
 else:
   logging.info('MUJOCO_GL is not set, so an OpenGL backend will be chosen '
                'automatically.')

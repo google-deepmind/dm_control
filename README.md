@@ -115,6 +115,13 @@ environment variable to `"glfw"`, `"egl"`, or `"osmesa"`, respectively. When
 rendering with EGL, you can also specify which GPU to use for rendering by
 setting the environment variable `MUJOCO_EGL_DEVICE_ID=` to the target GPU ID.
 
+To try only headless backends, set `DM_CONTROL_GL_ORDER=egl,osmesa` before
+importing dm_control. The comma-separated list accepts `glfw`, `egl`, and
+`osmesa`. Each candidate except the last is probed in a separate Python
+process because PyOpenGL binds to one platform at import time. Only an
+`ImportError` during the probe triggers fallback. If no candidate imports,
+the last error is raised. An explicit `MUJOCO_GL` takes precedence.
+
 ## Additional instructions for Homebrew users on macOS
 
 1.  The above instructions using `pip` should work, provided that you use a
