@@ -497,6 +497,47 @@ class Physics(_control.Physics):
     model = wrapper.MjModel.from_binary_path(file_path)
     return cls.from_model(model)
 
+  def reload_from_spec(self, spec):
+    """Compiles an MjSpec and transfers time and compatible named state.
+
+    Call between steps. Joints with the same name and type retain position and
+    velocity. Named actuators with the same dynamics and activation size retain
+    control and activation. Other state starts at the new model's defaults.
+    Compilation failure leaves the current Physics untouched.
+
+    The caller must keep the task's action and observation specs compatible
+    and reacquire any cached views into the old model or data after reloading.
+
+    Args:
+      spec: A mujoco.MjSpec describing the updated model.
+    """
+    model = spec.compile()
+    data = mujoco.MjData(model)
+    data.time = self.data.time
+    old = self.data.ptr
+    for i in range(model.njnt):
+      joint = model.joint(i)
+      if not joint.name:
+        continue
+      j = mujoco.mj_name2id(old.model, mujoco.mjtObj.mjOBJ_JOINT, joint.name)
+      if j >= 0 and model.jnt_type[i] == old.model.jnt_type[j]:
+        data.joint(i).qpos[:] = old.joint(j).qpos
+        data.joint(i).qvel[:] = old.joint(j).qvel
+    for i in range(model.nu):
+      name = model.actuator(i).name
+      if not name:
+        continue
+      j = mujoco.mj_name2id(old.model, mujoco.mjtObj.mjOBJ_ACTUATOR, name)
+      size = model.actuator_actnum[i]
+      if (j >= 0 and model.actuator_dyntype[i] == old.model.actuator_dyntype[j]
+          and size == old.model.actuator_actnum[j]):
+        data.ctrl[i] = old.ctrl[j]
+        if size:
+          start = model.actuator_actadr[i]
+          source = old.model.actuator_actadr[j]
+          data.act[start:start + size] = old.act[source:source + size]
+    self._reload_from_data(wrapper.MjData(data))
+
   def reload_from_xml_string(self, xml_string, assets=None):
     """Reloads the `Physics` instance from a string containing an MJCF XML file.
 

@@ -453,6 +453,48 @@ class MujocoEngineTest(parameterized.TestCase):
   def testReload(self):
     self._physics.reload_from_xml_path(MODEL_PATH)
 
+  def testReloadFromSpec(self):
+    body = """
+      <body><freejoint name="bar"/><geom type="capsule" size=".02 .3"/></body>
+      <body><joint name="motor"/><geom size=".1"/></body>
+    """
+    xml = """
+      <mujoco>
+        <worldbody>{}</worldbody>
+        <actuator>
+          <general name="drive" joint="motor" dyntype="filter"/>
+        </actuator>
+      </mujoco>
+    """
+    physics = engine.Physics.from_xml_string(xml.format(body))
+    physics.data.time = 1.5
+    physics.named.data.qpos['bar'] = [1, 2, 3, 0, 1, 0, 0]
+    physics.data.qvel[:] = np.arange(7)
+    physics.data.act[:] = .3
+    physics.data.ctrl[:] = .4
+    extra = """
+      <body pos="0 0 4"><freejoint name="new"/><geom size=".1"/></body>
+    """
+    physics.reload_from_spec(mujoco.MjSpec.from_string(xml.format(extra + body)))
+    self.assertEqual(physics.time(), 1.5)
+    np.testing.assert_array_equal(physics.named.data.qpos['new'],
+                                  [0, 0, 4, 1, 0, 0, 0])
+    np.testing.assert_array_equal(physics.named.data.qpos['bar'],
+                                  [1, 2, 3, 0, 1, 0, 0])
+    np.testing.assert_array_equal(physics.data.qvel, [0] * 6 + list(range(7)))
+    np.testing.assert_array_equal(physics.data.act, [.3])
+    np.testing.assert_array_equal(physics.data.ctrl, [.4])
+    physics.step()
+
+  def testFailedSpecReloadLeavesPhysicsUsable(self):
+    model = self._physics.model
+    spec = mujoco.MjSpec()
+    spec.worldbody.add_body().add_freejoint()
+    with self.assertRaises(ValueError):
+      self._physics.reload_from_spec(spec)
+    self.assertIs(self._physics.model, model)
+    self._physics.step()
+
   def testReset(self):
     self._physics.reset()
     self.assertEqual(self._physics.data.qpos[1], 0)
