@@ -48,3 +48,27 @@ while physics.time() < 1.:
 print(physics.named.data.geom_xpos[['box', 'sphere'], 'z'])
 # [ 0.19996362  0.39996362]
 ```
+
+## Adding a body between steps
+
+Keep task observations fixed in size by reading named joints rather than all
+of `qpos`. This example adds a passive bar without changing the action space.
+Reacquire array views after reloading. Time and compatible named joint and
+actuator state carry over, while new bodies start at their default poses.
+
+```python
+from dm_control import mujoco
+
+spec = mujoco.MjSpec.from_string("""
+<mujoco><worldbody>
+  <body pos="0 0 1"><freejoint name="bar"/><geom size=".02 .3" type="capsule"/></body>
+</worldbody></mujoco>
+""")
+physics = mujoco.Physics.from_xml_string(spec.to_xml())
+physics.step()
+bar = spec.worldbody.add_body(pos=[0, 0, 2])
+bar.add_freejoint(name="next")
+bar.add_geom(type=mujoco.mjtGeom.mjGEOM_CAPSULE, size=[.02, .3, 0])
+physics.reload_from_spec(spec)
+physics.step()
+```
