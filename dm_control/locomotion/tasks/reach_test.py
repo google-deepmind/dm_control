@@ -30,6 +30,25 @@ _PHYSICS_TIMESTEP = 0.001
 
 class ReachTest(absltest.TestCase):
 
+  def test_shuffling_preserves_caller_target_builders(self):
+    builders = [
+        functools.partial(target_sphere.TargetSphereTwoTouch, radius=radius)
+        for radius in (0.025, 0.04)
+    ]
+    original = list(builders)
+    task = reach.TwoTouch(
+        walker=rodent.Rat(),
+        arena=floors.Floor(size=(10., 10.)),
+        control_timestep=_CONTROL_TIMESTEP,
+        physics_timestep=_PHYSICS_TIMESTEP,
+        target_builders=builders,
+        target_type_rewards=[1., -1.],
+        shuffle_target_builders=True,
+    )
+
+    task._get_targets(2, np.random.RandomState(0))
+    self.assertEqual(builders, original)
+
   def test_observables(self):
     walker = rodent.Rat()
 
