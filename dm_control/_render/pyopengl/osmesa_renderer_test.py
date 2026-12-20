@@ -30,7 +30,7 @@ GL_ARRAYS_PATH = _render.__name__ + '.pyopengl.osmesa_renderer.arrays'
 
 
 @unittest.skipUnless(
-    _render.BACKEND == _render.constants.OSMESA,
+    _render.BACKEND == _render.constants.OSMESA[0],
     reason='OSMesa backend not selected.')
 class OSMesaContextTest(absltest.TestCase):
 

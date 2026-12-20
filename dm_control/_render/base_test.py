@@ -15,6 +15,9 @@
 
 """Tests for the base rendering module."""
 
+import os
+import subprocess
+import sys
 import threading
 from absl.testing import absltest
 from dm_control._render import base
@@ -22,6 +25,38 @@ from dm_control._render import executor
 
 WIDTH = 1024
 HEIGHT = 768
+
+
+class BackendOrderTest(absltest.TestCase):
+
+  def _select(self, order, **settings):
+    env = os.environ.copy()
+    env.pop('MUJOCO_GL', None)
+    env.update(DM_CONTROL_GL_ORDER=order, **settings)
+    return subprocess.run(
+        [sys.executable, '-c',
+         'from dm_control import _render; print(_render.BACKEND)'],
+        env=env, capture_output=True, text=True, check=False)
+
+  def test_explicit_backend_takes_precedence(self):
+    result = self._select('invalid', MUJOCO_GL='off')
+    self.assertEqual(result.returncode, 0, result.stderr)
+    self.assertEqual(result.stdout.strip(), 'off')
+
+  def test_validates_entire_list(self):
+    result = self._select('glfw,unknown')
+    self.assertNotEqual(result.returncode, 0)
+    self.assertIn('DM_CONTROL_GL_ORDER', result.stderr)
+
+  def test_falls_back_in_order(self):
+    result = self._select('egl,glfw', PYOPENGL_PLATFORM='glx')
+    self.assertEqual(result.returncode, 0, result.stderr)
+    self.assertEqual(result.stdout.strip(), 'glfw')
+
+  def test_does_not_try_unlisted_backends(self):
+    result = self._select('egl,osmesa', PYOPENGL_PLATFORM='glx')
+    self.assertNotEqual(result.returncode, 0)
+    self.assertIn('Cannot use OSMesa', result.stderr)
 
 
 class ContextBaseTests(absltest.TestCase):
