@@ -20,7 +20,6 @@ from absl.testing import absltest
 from dm_control.locomotion.mocap import loader
 from dm_control.locomotion.mocap import mocap_pb2
 from dm_control.locomotion.mocap import trajectory
-from google.protobuf import descriptor
 from google.protobuf import text_format
 
 from dm_control.utils import io as resources
@@ -35,27 +34,6 @@ HDF5 = os.path.join(os.path.dirname(__file__), 'test_trajectories.h5')
 
 class HDF5TrajectoryLoaderTest(absltest.TestCase):
 
-  def assert_proto_equal(self, x, y, msg=''):
-    self.assertEqual(type(x), type(y), msg=msg)
-    for field in x.DESCRIPTOR.fields:
-      x_field = getattr(x, field.name)
-      y_field = getattr(y, field.name)
-      if field.label == descriptor.FieldDescriptor.LABEL_REPEATED:
-        if field.type == descriptor.FieldDescriptor.TYPE_MESSAGE:
-          for i, (x_child, y_child) in enumerate(zip(x_field, y_field)):
-            self.assert_proto_equal(
-                x_child, y_child,
-                msg=os.path.join(msg, '{}[{}]'.format(field.name, i)))
-        else:
-          self.assertEqual(list(x_field), list(y_field),
-                           msg=os.path.join(msg, field.name))
-      else:
-        if field.type == descriptor.FieldDescriptor.TYPE_MESSAGE:
-          self.assert_proto_equal(
-              x_field, y_field, msg=os.path.join(msg, field.name))
-        else:
-          self.assertEqual(x_field, y_field, msg=os.path.join(msg, field.name))
-
   def test_hdf5_agrees_with_textprotos(self):
 
     hdf5_loader = loader.HDF5TrajectoryLoader(
@@ -68,7 +46,7 @@ class HDF5TrajectoryLoaderTest(absltest.TestCase):
 
       trajectory_identifier = (
           trajectory_from_textproto.identifier.encode('utf-8'))
-      self.assert_proto_equal(
+      self.assertEqual(
           hdf5_loader.get_trajectory(trajectory_identifier)._proto,
           trajectory.Trajectory(trajectory_from_textproto)._proto)
 
