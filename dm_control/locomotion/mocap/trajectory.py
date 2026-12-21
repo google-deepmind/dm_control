@@ -191,12 +191,12 @@ class Trajectory:
 
   @property
   def end_step(self):
+    """Exclusive end index of the requested trajectory."""
     return self._end_step
 
   @end_step.setter
   def end_step(self, new_value):
-    self._end_step = np.clip(int(new_value), 0,
-                             len(self._proto.timesteps) - 1)
+    self._set_end_time((int(new_value) - 1) * self._proto.dt)
 
   @property
   def end_time(self):
