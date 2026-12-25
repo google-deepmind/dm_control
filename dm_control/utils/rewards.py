@@ -129,7 +129,11 @@ def tolerance(x, bounds=(0.0, 0.0), margin=0.0, sigmoid='gaussian',
   if margin == 0:
     value = np.where(in_bounds, 1.0, 0.0)
   else:
-    d = np.where(x < lower, lower - x, x - upper) / margin
+    # Measure the distance to the bounds in at least double precision. In a
+    # narrower dtype such as float16 or int8, the subtraction can overflow even
+    # when `x` and the bounds are both representable.
+    x_wide = np.asarray(x, dtype=np.result_type(x, np.float64))
+    d = np.where(x < lower, lower - x_wide, x_wide - upper) / margin
     value = np.where(in_bounds, 1.0, _sigmoids(d, value_at_margin, sigmoid))
 
   return float(value) if np.isscalar(x) else value

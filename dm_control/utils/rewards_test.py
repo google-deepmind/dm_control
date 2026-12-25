@@ -74,6 +74,18 @@ class ToleranceTest(parameterized.TestCase):
       value = rewards.tolerance(x=x, bounds=bounds, margin=margin)
       self.assertEqual(value, value_array.ravel()[i])
 
+  @parameterized.parameters((np.int8, 100), (np.float16, 32768.),
+                            (np.float32, 3e38), (np.float64, 32768.))
+  def test_tolerance_distance_exceeds_dtype_range(self, dtype, bound):
+    # `-bound` and `bound` are representable in the narrow dtypes, but the
+    # distance between them is not.
+    x_array = np.array([-bound, 0, bound], dtype=dtype)
+    kwargs = dict(bounds=(bound, bound), margin=bound, value_at_margin=0.5)
+    value_array = rewards.tolerance(x=x_array, **kwargs)
+    np.testing.assert_allclose(value_array, [0.5**4, 0.5, 1.0])
+    value = rewards.tolerance(x=x_array[0], **kwargs)
+    self.assertAlmostEqual(value, 0.5**4)
+
   # pylint: disable=bad-whitespace
   @parameterized.parameters(
       # Exact target.
