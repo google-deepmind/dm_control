@@ -56,6 +56,35 @@ EXCLUDE_KEYS = ('scalar', 'match')
 
 class RewardsTest(absltest.TestCase):
 
+  def test_bounded_quat_dist_small_rotation(self):
+    # The cosine rounds to one in float32, but the sine retains the angle.
+    q = np.array([1., 0., 0., 0.], dtype=np.float32)
+    target = np.array([1., 0., 0., 1e-4], dtype=np.float32)
+    np.testing.assert_allclose(
+        rewards.bounded_quat_dist(q, target), [np.arctan(1e-4)], rtol=1e-6)
+
+  def test_bounded_quat_dist_equivalent_signs_and_half_turn(self):
+    q = np.array([[[2., 0., 0., 0.]]])
+    targets = np.array([[-1., 0., 0., 0.], [1., 1., 0., 0.], [0., 0., 1., 0.]])
+    q.setflags(write=False)
+    targets.setflags(write=False)
+    np.testing.assert_allclose(
+        rewards.bounded_quat_dist(q, targets),
+        [[[0.], [np.pi / 4], [np.pi / 2]]])
+
+  def test_pose_reward_prefers_exact_match(self):
+    def pose(degrees):
+      half_angle = np.deg2rad(degrees) / 2
+      quat = np.array([[np.cos(half_angle), 0., 0., np.sin(half_angle)]],
+                      dtype=np.float16)
+      return dict(center_of_mass=np.zeros(3), joints_velocity=np.zeros(1),
+                  appendages=np.zeros(3), body_quaternions=quat)
+
+    for angle in (5, 27):
+      exact = rewards.multi_term_pose_reward_fn(pose(angle), pose(angle))
+      offset = rewards.multi_term_pose_reward_fn(pose(angle + 2), pose(angle))
+      self.assertGreater(exact.reward, offset.reward)
+
   def test_compute_squared_differences(self):
     """Basic usage."""
     differences = rewards.compute_squared_differences(

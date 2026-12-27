@@ -33,17 +33,25 @@ def bounded_quat_dist(source: np.ndarray,
     target: another quaternion, shape (B, 4).
 
   Returns:
-    Quaternion distance, shape (B, 1).
+    Half the relative rotation angle in radians, shape (B, 1).
   """
-  source /= np.linalg.norm(source, axis=-1, keepdims=True)
-  target /= np.linalg.norm(target, axis=-1, keepdims=True)
-  # "Distance" in interval [-1, 1].
-  dist = 2 * np.einsum('...i,...i', source, target) ** 2 - 1
-  # Clip at 1 to avoid occasional machine epsilon leak beyond 1.
-  dist = np.minimum(1., dist)
-  # Divide by 2 and add an axis to ensure consistency with expected return
-  # shape and magnitude.
-  return 0.5 * np.arccos(dist)[..., np.newaxis]
+  # Accumulate in at least float32, even for float16 pose features.
+  source = np.asarray(source)
+  target = np.asarray(target)
+  dtype = np.result_type(source, target, np.float32)
+
+  def norm(q):
+    squared = np.einsum('...i,...i->...', q, q, dtype=dtype)
+    return np.sqrt(squared)[..., np.newaxis]
+
+  source = source / norm(source)
+  target = target / norm(target)
+  # Since q and -q represent the same rotation, use the shorter chord.
+  # The ratio of the short and long chords is tan(distance / 2), even
+  # when the dot product rounds to 1 or -1.
+  minus = norm(source - target)
+  plus = norm(source + target)
+  return 2 * np.arctan2(np.minimum(minus, plus), np.maximum(minus, plus))
 
 
 def sort_dict(d):
