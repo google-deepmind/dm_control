@@ -74,6 +74,20 @@ pip install dm_control
 > The solution is to `pip uninstall dm_control` and then reinstall it without
 > the `-e` flag.
 
+
+> **Note (Python 3.13 / `labmaze`):** On Python 3.13, `pip install dm_control`
+> may fail while trying to build the `labmaze` dependency from source if Bazel
+> is missing (Windows) or if Bazel 8+ is installed (which disables `WORKSPACE`
+> by default; see [#511](https://github.com/google-deepmind/dm_control/issues/511)).
+>
+> Workarounds:
+> - Use Python 3.10–3.12 (where prebuilt `labmaze` wheels are available), or
+> - Install via Conda: `conda install -c conda-forge dm_control`, or
+> - If you do not need `labmaze` (e.g., for `dm_control.suite`), install
+>   `dm_control` with `--no-deps` and install its remaining dependencies
+>   separately.
+
+
 ## Versioning
 
 Starting from version 1.0.0, we adopt semantic versioning.
